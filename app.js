@@ -66,6 +66,7 @@ app.get("/api", (req, res) => {
       { method: "GET|POST", path: "/turnstile", params: "url*, sitekey*, proxy", desc: "Turnstile token" },
       { method: "GET|POST", path: "/turnstilemin", params: "url*, sitekey*, proxy", desc: "alias Turnstile" },
       { method: "GET|POST", path: "/waf", params: "url*, proxy, timeout", desc: "cf_clearance + cookies" },
+      { method: "GET|POST", path: "/fetch", params: "url*, proxy, timeout", desc: "solve lalu ambil isi halaman (sesi sama)" },
       { method: "GET|POST", path: "/sitekey", params: "url*, deep, probe, proxy, timeout", desc: "ambil sitekey Turnstile dari situs" },
       { method: "GET|POST", path: "/discover", params: "url*, proxy, timeout", desc: "deteksi sitekey Turnstile di halaman" },
       { method: "GET", path: "/health", params: "-", desc: "status service" },

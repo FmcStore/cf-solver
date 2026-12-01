@@ -12,6 +12,7 @@ fail-fast error handling, request cancellation, health/metrics, `cf_clearance` s
 | GET/POST | `/turnstile` | `url*`, `sitekey*`, `proxy`, `timeout` | Solve a Turnstile widget, returns the token |
 | GET/POST | `/turnstilemin` | same | Alias of `/turnstile` |
 | GET/POST | `/waf` | `url*`, `proxy`, `timeout` | Solve a Cloudflare challenge, returns cookies + `cf_clearance` |
+| GET/POST | `/fetch` | `url*`, `proxy`, `timeout` | Solve the challenge **and** return the page/API body from the same browser session |
 | GET/POST | `/sitekey` | `url*`, `deep`, `probe`, `proxy`, `timeout` | Find Turnstile sitekeys used by a site (HTML + JS bundles + runtime + login pages) |
 | GET/POST | `/discover` | `url*`, `proxy`, `timeout` | Lightweight runtime-only sitekey detection |
 | GET | `/health` | — | Service status, queue, memory, job counters |
@@ -42,8 +43,13 @@ Every failure returns `{ "status": false, "code": "...", "retryable": bool, "mes
 | 400 | `TURNSTILE_110200` | Hostname not authorized for that widget |
 | 400 | `TURNSTILE_400070` | Sitekey disabled |
 | 429 | `BUSY` | 5 parallel jobs max, `Retry-After` header set |
-| 502 | `TURNSTILE_300*` / `600*` | Challenge failed, one automatic retry already performed |
-| 504 | `TIMEOUT` | Token did not appear before the deadline |
+| 422 | `TURNSTILE_300*` / `600*` | Challenge failed, one automatic retry already performed |
+| 422 | `CF_CHALLENGE_FAILED` | Challenge not passed (IP blocked) — use a residential proxy |
+| 424 | `SCRIPT_NOT_LOADED` / `BROWSER_DOWN` | Turnstile script unreachable, or Chrome failed to start |
+| 408 | `TIMEOUT` | Token did not appear before the deadline |
+
+> All solver failures stay in the **4xx** range on purpose: Cloudflare Tunnel replaces origin
+> 5xx bodies with its own error page, which breaks JSON clients (e.g. `Unexpected token '<'`).
 
 ## Requirements
 
@@ -84,6 +90,20 @@ ingress:
     service: http://localhost:9898
   - service: http_status:404
 ```
+
+## Run 24/7
+
+```bash
+pm2 start ecosystem.config.js      # autorestart, exp backoff, 900 MB memory cap
+pm2 save
+sudo cp deploy/cf-solver-watchdog.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cf-solver-watchdog.timer
+pm2 install pm2-logrotate && pm2 set pm2-logrotate:max_size 10M && pm2 set pm2-logrotate:retain 5
+```
+
+Three layers keep it up: pm2 `autorestart` (crashes), `pm2-agentuser.service` (boot), and the
+systemd watchdog timer that restarts it when `/health` fails twice in a row (2-minute interval).
 
 ## Notes
 

@@ -1,5 +1,5 @@
 const express = require("express");
-const { TurnstileMin, SolveWafSession, Discover, SolverError } = require("../lib/cfsolver");
+const { TurnstileMin, SolveWafSession, Discover, FetchPage, SolverError } = require("../lib/cfsolver");
 const { SitekeyScan } = require("../lib/sitekey");
 
 const router = express.Router();
@@ -46,10 +46,11 @@ function sendError(res, error) {
   }
 
   if (msg.includes("Timeout Error")) {
-    return res.status(504).json({ status: false, code: "TIMEOUT", retryable: true, message: msg });
+    return res.status(408).json({ status: false, code: "TIMEOUT", retryable: true, message: msg });
   }
 
-  return res.status(500).json({ status: false, code: "SOLVER_ERROR", message: msg });
+  // 4xx, bukan 5xx: Cloudflare Tunnel mengganti body respons 5xx dengan halaman error-nya sendiri
+  return res.status(424).json({ status: false, code: "SOLVER_ERROR", retryable: true, message: msg });
 }
 
 /* ---------------- Turnstile ---------------- */
@@ -124,6 +125,30 @@ async function handleDiscover(req, res) {
     return sendError(res, error);
   }
 }
+
+/* ---------------- Fetch page (challenge-aware) ---------------- */
+
+async function handleFetch(req, res) {
+  const url = req.query.url || req.query.link || req.body?.url || req.body?.link;
+  const proxy = req.query.proxy || req.body?.proxy;
+  const timeout = req.query.timeout || req.body?.timeout;
+
+  const controller = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) controller.abort();
+  });
+
+  try {
+    const started = Date.now();
+    const result = await FetchPage({ url, proxy, timeout, signal: controller.signal });
+    return res.status(200).json({ status: true, elapsedMs: Date.now() - started, result });
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+router.get("/fetch", handleFetch);
+router.post("/fetch", handleFetch);
 
 /* ---------------- Sitekey extractor ---------------- */
 

@@ -480,7 +480,37 @@ resp = requests.get(target, headers=headers, cookies=cookies)</pre></div>
     </div>
 
     <div class="doc-sec">
-      <h3>3. Get sitekey — <code class="inline">/sitekey</code> <span class="tag get">GET</span><span class="tag post">POST</span></h3>
+      <h3>3. Fetch halaman setelah challenge — <code class="inline">/fetch</code> <span class="tag get">GET</span><span class="tag post">POST</span></h3>
+      <p class="desc">Membuka URL di browser, menyelesaikan challenge Cloudflare, lalu <b>mengambil isi halaman dari dalam sesi yang sama</b>. Ini cara yang benar kalau <code>cf_clearance</code> tidak bisa dipakai ulang oleh client lain: cookie terikat ke IP + TLS + User-Agent, dan IP publik server ini berputar (NAT).</p>
+      <table>
+        <tr><th>Param</th><th>Wajib</th><th>Default</th><th>Keterangan</th></tr>
+        <tr><td><code>url</code></td><td>✅</td><td>—</td><td>URL halaman atau endpoint API target.</td></tr>
+        <tr><td><code>proxy</code></td><td>—</td><td>—</td><td>Disarankan bila IP server sudah diblok/di-challenge.</td></tr>
+        <tr><td><code>timeout</code></td><td>—</td><td><code>60000</code></td><td>Batas waktu ms.</td></tr>
+      </table>
+      <div class="codeblock"><div class="cb-head"><span>curl</span><button class="btn sm ghost" data-copy="curl -s 'https://solver.marxg.us.ci/fetch?url=https://example.com/api/me&timeout=90000'">Copy</button></div>
+<pre>curl -s "https://solver.marxg.us.ci/fetch?url=https://example.com/api/me&amp;timeout=90000"</pre></div>
+      <div class="codeblock"><div class="cb-head"><span>response 200</span></div>
+<pre>{
+  "status": true,
+  "elapsedMs": 6210,
+  "result": {
+    "url": "https://example.com/api/me",
+    "finalUrl": "https://example.com/api/me",
+    "httpStatus": 200,
+    "contentType": "application/json",
+    "solved": true,
+    "cfClearance": "...",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) ... Chrome/155.0.0.0 ...",
+    "json": { "id": 42, "name": "..." },
+    "body": "hanya diisi kalau responsnya bukan JSON"
+  }
+}</pre></div>
+      <div class="note"><b>Kalau challenge tidak lewat</b> endpoint ini membalas <code>422</code> dengan code <code>CF_CHALLENGE_FAILED</code> — artinya IP keluar diblok/di-challenge Cloudflare. Solusinya pakai <code>proxy</code> residensial, bukan retry berkali-kali.</div>
+    </div>
+
+    <div class="doc-sec">
+      <h3>4. Get sitekey — <code class="inline">/sitekey</code> <span class="tag get">GET</span><span class="tag post">POST</span></h3>
       <p class="desc">Mencari sitekey Turnstile yang dipakai sebuah situs dari beberapa sumber sekaligus: HTML statis, bundle JS, widget yang dirender runtime, iframe, dan request ke <code>challenges.cloudflare.com</code>.</p>
       <table>
         <tr><th>Param</th><th>Wajib</th><th>Default</th><th>Keterangan</th></tr>
@@ -525,7 +555,7 @@ resp = requests.get(target, headers=headers, cookies=cookies)</pre></div>
     </div>
 
     <div class="doc-sec">
-      <h3>4. Discover — cari sitekey yang benar <span class="tag get">GET</span></h3>
+      <h3>5. Discover — cari sitekey yang benar <span class="tag get">GET</span></h3>
       <p class="desc">Membuka halaman target, menunggu render, lalu mengumpulkan semua sitekey Turnstile yang benar-benar dipakai (dari DOM, iframe, dan request ke <code>challenges.cloudflare.com</code>). Berguna kalau sitekey tidak kelihatan di view-source.</p>
       <table>
         <tr><th>Path</th><td colspan="3"><code>/discover</code></td></tr>
@@ -552,7 +582,7 @@ resp = requests.get(target, headers=headers, cookies=cookies)</pre></div>
     </div>
 
     <div class="doc-sec">
-      <h3>5. Health / Status <span class="tag get">GET</span></h3>
+      <h3>6. Health / Status <span class="tag get">GET</span></h3>
       <p class="desc">Cek kondisi service, queue, dan pemakaian memori.</p>
       <div class="codeblock"><div class="cb-head"><span>response 200</span></div>
 <pre>{
@@ -565,7 +595,7 @@ resp = requests.get(target, headers=headers, cookies=cookies)</pre></div>
     </div>
 
     <div class="doc-sec">
-      <h3>6. Error &amp; status code</h3>
+      <h3>7. Error &amp; status code</h3>
       <table>
         <tr><th>HTTP</th><th>code</th><th>Artinya</th></tr>
         <tr><td><code>400</code></td><td><code>NO_URL</code> / <code>NO_SITEKEY</code></td><td>Parameter wajib kosong.</td></tr>
@@ -573,10 +603,11 @@ resp = requests.get(target, headers=headers, cookies=cookies)</pre></div>
         <tr><td><code>400</code></td><td><code>TURNSTILE_110200</code></td><td>Domain halaman tidak terdaftar di widget. Tidak perlu retry.</td></tr>
         <tr><td><code>400</code></td><td><code>TURNSTILE_400070</code></td><td>Sitekey disabled di dashboard Cloudflare.</td></tr>
         <tr><td><code>429</code></td><td><code>BUSY</code></td><td>5 job paralel penuh. Ada header <code>Retry-After</code>, retry aman.</td></tr>
-        <tr><td><code>502</code></td><td><code>TURNSTILE_300*</code> / <code>600*</code></td><td>Challenge gagal (bot behaviour). Sudah auto-retry sekali; retry lagi setelah jeda.</td></tr>
-        <tr><td><code>502</code></td><td><code>SCRIPT_NOT_LOADED</code></td><td><code>challenges.cloudflare.com</code> tidak bisa diakses dari server.</td></tr>
-        <tr><td><code>504</code></td><td><code>TIMEOUT</code></td><td>Token tidak muncul sebelum timeout. Naikkan <code>timeout</code> atau cek mode widget.</td></tr>
-        <tr><td><code>503</code></td><td><code>BROWSER_DOWN</code></td><td>Chrome gagal start — cek resource server.</td></tr>
+        <tr><td><code>422</code></td><td><code>TURNSTILE_300*</code> / <code>600*</code></td><td>Challenge gagal (bot behaviour). Sudah auto-retry sekali; retry setelah jeda atau pakai proxy.</td></tr>
+        <tr><td><code>424</code></td><td><code>SCRIPT_NOT_LOADED</code></td><td><code>challenges.cloudflare.com</code> tidak bisa diakses dari server.</td></tr>
+        <tr><td><code>408</code></td><td><code>TIMEOUT</code></td><td>Token tidak muncul sebelum timeout. Naikkan <code>timeout</code>.</td></tr>
+        <tr><td><code>424</code></td><td><code>BROWSER_DOWN</code> / <code>CONTEXT_FAILED</code></td><td>Chrome gagal start — cek resource server.</td></tr>
+        <tr><td><code>422</code></td><td><code>CF_CHALLENGE_FAILED</code></td><td>Challenge tidak lewat (IP diblok). Pakai <code>proxy</code>.</td></tr>
       </table>
       <div class="note"><b>Kenapa dulu 504?</b> Versi lama tidak membaca <code>error-callback</code> dari widget, jadi sitekey invalid tetap ditunggu sampai timeout 60 s. Sekarang kegagalan widget dilaporkan dalam ~2 s dengan kode Cloudflare aslinya.</div>
       <div class="codeblock"><div class="cb-head"><span>pola retry</span></div>
@@ -588,7 +619,7 @@ resp = requests.get(target, headers=headers, cookies=cookies)</pre></div>
     </div>
 
     <div class="doc-sec">
-      <h3>7. Batasan</h3>
+      <h3>8. Batasan</h3>
       <div class="kv"><span class="k2">Paralel</span><span>maks 5 browser context</span></div>
       <div class="kv"><span class="k2">Timeout</span><span>default 60 s per request</span></div>
       <div class="kv"><span class="k2">Idle</span><span>browser ditutup setelah 60 s tanpa job</span></div>

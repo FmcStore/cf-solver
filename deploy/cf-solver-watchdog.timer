@@ -1,0 +1,11 @@
+[Unit]
+Description=Run cf-solver watchdog every 2 minutes
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=120s
+AccuracySec=15s
+Unit=cf-solver-watchdog.service
+
+[Install]
+WantedBy=timers.target

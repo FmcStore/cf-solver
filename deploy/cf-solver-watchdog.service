@@ -1,0 +1,10 @@
+[Unit]
+Description=cf-solver health watchdog
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=agentuser
+Group=agentuser
+Environment=HOME=/home/agentuser
+ExecStart=/bin/bash /home/agentuser/solver/deploy/watchdog.sh

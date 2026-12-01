@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CF Solver — Console</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<style>
+  :root{
+    --bg:#0b0d12; --bg2:#0f131b; --card:#131824; --card2:#171d2b;
+    --line:#232b3d; --line2:#2f3a52;
+    --txt:#e8edf7; --dim:#8b97b0; --dim2:#5d6883;
+    --acc:#f97316; --acc2:#fb923c; --ok:#34d399; --err:#f87171; --warn:#fbbf24;
+    --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 500px at 12% -10%, rgba(249,115,22,.13), transparent 60%),
+      radial-gradient(800px 500px at 95% 0%, rgba(56,189,248,.09), transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    font-size:15px; line-height:1.55;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--acc2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 70px}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:6px 0 20px}
+  .logo{
+    width:42px;height:42px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(145deg,#f97316,#ea580c);
+    display:grid;place-items:center;font-size:21px;
+    box-shadow:0 8px 26px rgba(249,115,22,.34);
+  }
+  .brand h1{margin:0;font-size:19px;letter-spacing:-.3px;font-weight:700}
+  .brand p{margin:1px 0 0;font-size:12.5px;color:var(--dim)}
+  .spacer{flex:1}
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;
+    background:var(--card);border:1px solid var(--line);
+    padding:7px 13px;border-radius:999px;font-size:12.5px;color:var(--dim);
+    font-family:var(--mono);
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--dim2);box-shadow:0 0 0 0 rgba(52,211,153,.5)}
+  .dot.on{background:var(--ok);animation:pulse 2.4s infinite}
+  .dot.off{background:var(--err)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.42)}70%{box-shadow:0 0 0 7px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+
+  /* ---------- tabs ---------- */
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:22px;overflow-x:auto}
+  .tab{
+    background:none;border:0;border-bottom:2px solid transparent;
+    color:var(--dim);font:inherit;font-size:14px;font-weight:600;
+    padding:11px 16px;cursor:pointer;white-space:nowrap;transition:.15s;
+  }
+  .tab:hover{color:var(--txt)}
+  .tab.active{color:var(--acc2);border-bottom-color:var(--acc)}
+
+  .panel{display:none;animation:fade .22s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* ---------- cards / grid ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--bg2));
+    border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px;
+  }
+  .card h2{margin:0 0 3px;font-size:15px;font-weight:700;letter-spacing:-.1px;display:flex;align-items:center;gap:8px}
+  .card .sub{color:var(--dim);font-size:12.5px;margin:0 0 16px}
+  .tag{
+    font-size:10.5px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.6px;
+    padding:2px 7px;border-radius:5px;border:1px solid var(--line2);color:var(--dim);font-weight:600;
+  }
+  .tag.get{color:#6ee7b7;border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+  .tag.post{color:#93c5fd;border-color:rgba(96,165,250,.35);background:rgba(96,165,250,.08)}
+
+  /* ---------- form ---------- */
+  label{display:block;font-size:12px;font-weight:600;color:var(--dim);margin:0 0 6px;letter-spacing:.2px}
+  label .req{color:var(--acc)}
+  input,textarea,select{
+    width:100%;background:#0a0d14;border:1px solid var(--line2);border-radius:9px;
+    color:var(--txt);font-family:var(--mono);font-size:13px;padding:10px 12px;
+    outline:none;transition:.15s;
+  }
+  input:focus,textarea:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(249,115,22,.14)}
+  input::placeholder,textarea::placeholder{color:#49536b}
+  .field{margin-bottom:13px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  @media(max-width:520px){.row{grid-template-columns:1fr}}
+  .hint{font-size:11.5px;color:var(--dim2);margin-top:5px}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border:1px solid var(--line2);background:var(--card2);color:var(--txt);
+    font:inherit;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:9px;
+    cursor:pointer;transition:.15s;
+  }
+  .btn:hover{border-color:var(--line2);background:#1d2536}
+  .btn.primary{
+    background:linear-gradient(145deg,#f97316,#ea580c);border-color:#f97316;color:#fff;
+    box-shadow:0 6px 20px rgba(249,115,22,.28);
+  }
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn:disabled{opacity:.55;cursor:not-allowed;filter:none;box-shadow:none}
+  .btn.sm{padding:6px 11px;font-size:12px;border-radius:7px}
+  .btn.ghost{background:transparent}
+  .actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:6px}
+
+  .spin{
+    width:13px;height:13px;border:2px solid rgba(255,255,255,.35);
+    border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .timer{font-family:var(--mono);font-size:12px;color:var(--dim)}
+
+  /* ---------- result ---------- */
+  .result-head{display:flex;align-items:center;gap:9px;margin:0 0 10px;flex-wrap:wrap}
+  .status-badge{
+    font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;
+    font-family:var(--mono);letter-spacing:.3px;
+  }
+  .status-badge.ok{background:rgba(52,211,153,.13);color:var(--ok);border:1px solid rgba(52,211,153,.3)}
+  .status-badge.err{background:rgba(248,113,113,.13);color:var(--err);border:1px solid rgba(248,113,113,.3)}
+  .status-badge.idle{background:#161c29;color:var(--dim2);border:1px solid var(--line)}
+  pre{
+    margin:0;background:#080a10;border:1px solid var(--line);border-radius:10px;
+    padding:13px;font-family:var(--mono);font-size:12.3px;line-height:1.6;
+    overflow:auto;max-height:430px;white-space:pre-wrap;word-break:break-all;color:#b9c6dd;
+  }
+  pre .k{color:#7dd3fc}
+  pre .s{color:#a5e8a0}
+  pre .n{color:#fbbf24}
+  pre .b{color:#f97316}
+  .empty{
+    border:1px dashed var(--line2);border-radius:10px;padding:32px 16px;text-align:center;
+    color:var(--dim2);font-size:13px;
+  }
+
+  /* token box */
+  .token-box{
+    background:rgba(249,115,22,.07);border:1px solid rgba(249,115,22,.32);
+    border-radius:10px;padding:11px 12px;margin-bottom:11px;
+  }
+  .token-box .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--acc2);font-weight:700;margin-bottom:5px}
+  .token-val{font-family:var(--mono);font-size:12px;word-break:break-all;color:#ffd9bd;max-height:88px;overflow:auto}
+
+  /* history */
+  .hist-item{
+    display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);
+    font-family:var(--mono);font-size:12px;
+  }
+  .hist-item:last-child{border-bottom:0}
+  .hist-item .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+  .hist-item .t{color:var(--dim2);font-size:11px}
+  .hist-item .s{font-weight:700;font-size:10.5px;padding:2px 7px;border-radius:5px}
+  .hist-item .s.ok{color:var(--ok);background:rgba(52,211,153,.1)}
+  .hist-item .s.err{color:var(--err);background:rgba(248,113,113,.1)}
+
+  /* stats strip */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin-bottom:18px}
+  @media(max-width:780px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 13px}
+  .stat .n{font-family:var(--mono);font-size:17px;font-weight:700;letter-spacing:-.5px}
+  .stat .l{font-size:11px;color:var(--dim2);text-transform:uppercase;letter-spacing:.6px;margin-top:2px}
+
+  /* ---------- sitekey ---------- */
+  .check{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);cursor:pointer;margin:0 0 10px}
+  .check input{width:15px;height:15px;accent-color:var(--acc);cursor:pointer;flex:0 0 auto}
+  .keyline{
+    display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--line);
+    border-radius:10px;background:#0d1219;margin-bottom:8px;font-family:var(--mono);font-size:12.2px;flex-wrap:wrap;
+  }
+  .keyline .k{flex:1;min-width:0;word-break:break-all;color:#ffd9bd}
+  .keyline .src{font-size:10.5px;color:var(--dim2)}
+  .conf{font-size:9.8px;text-transform:uppercase;letter-spacing:.5px;padding:2px 7px;border-radius:5px;font-weight:700;font-family:var(--mono)}
+  .conf.high{color:#6ee7b7;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.3)}
+  .conf.medium{color:#fbbf24;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.28)}
+  .conf.low{color:var(--dim);background:#161c29;border:1px solid var(--line)}
+
+  /* ---------- docs ---------- */
+  .doc-sec{margin-bottom:26px}
+  .doc-sec h3{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .doc-sec p.desc{color:var(--dim);font-size:13px;margin:0 0 13px}
+  table{width:100%;border-collapse:collapse;font-size:12.8px;margin-bottom:12px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim2);font-size:11px;text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+  td code,code.inline{
+    font-family:var(--mono);font-size:12px;background:#0a0d14;border:1px solid var(--line);
+    padding:1.5px 6px;border-radius:5px;color:#ffd9bd;
+  }
+  .codeblock{position:relative;margin:0 0 12px}
+  .codeblock .cb-head{
+    display:flex;align-items:center;justify-content:space-between;
+    background:#0e131d;border:1px solid var(--line);border-bottom:0;
+    border-radius:9px 9px 0 0;padding:6px 9px;font-size:11px;color:var(--dim2);font-family:var(--mono);
+  }
+  .codeblock pre{border-radius:0 0 9px 9px;max-height:none}
+  .kv{display:flex;gap:8px;font-size:13px;margin:5px 0}
+  .kv .k2{color:var(--dim2);min-width:118px;font-size:12px}
+  .note{
+    border-left:3px solid var(--acc);background:rgba(249,115,22,.06);
+    padding:10px 13px;border-radius:0 8px 8px 0;font-size:12.8px;color:#e3cdb9;margin:12px 0;
+  }
+  .note b{color:var(--acc2)}
+  footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim2);font-size:12px;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+    background:#1d2536;border:1px solid var(--line2);color:var(--txt);
+    padding:9px 18px;border-radius:999px;font-size:13px;font-weight:600;
+    opacity:0;transition:.25s;pointer-events:none;z-index:99;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#2a3346;border-radius:9px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">🛡️</div>
+    <div class="brand">
+      <h1>Cloudflare Solver</h1>
+      <p>Turnstile token &amp; <code class="inline">cf_clearance</code> engine — self-hosted</p>
+    </div>
+    <div class="spacer"></div>
+    <div class="pill"><span class="dot" id="dot"></span><span id="statusText">checking…</span></div>
+    <div class="pill" id="verPill">v—</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="solve">Solver</button>
+    <button class="tab" data-tab="sitekey">Sitekey</button>
+    <button class="tab" data-tab="docs">Docs</button>
+    <button class="tab" data-tab="status">Status</button>
+  </div>
+
+  <!-- ============ SOLVER ============ -->
+  <section class="panel active" id="panel-solve">
+    <div class="stats">
+      <div class="stat"><div class="n" id="stUptime">—</div><div class="l">Uptime</div></div>
+      <div class="stat"><div class="n" id="stQueue">—</div><div class="l">Queue</div></div>
+      <div class="stat"><div class="n" id="stJobs">—</div><div class="l">Total solved</div></div>
+      <div class="stat"><div class="n" id="stMem">—</div><div class="l">Memory</div></div>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT: forms -->
+      <div>
+        <div class="card" style="margin-bottom:18px">
+          <h2>Turnstile <span class="tag get">GET</span><span class="tag post">POST</span></h2>
+          <p class="sub">Menyelesaikan widget Turnstile dan mengembalikan token-nya.</p>
+
+          <form id="formTS">
+            <div class="field">
+              <label for="tsUrl">url <span class="req">*</span></label>
+              <input id="tsUrl" name="url" required placeholder="https://example.com/login" value="https://demo.turnstile.workers.dev">
+              <div class="hint">Halaman tempat widget Turnstile berada.</div>
+            </div>
+            <div class="field">
+              <label for="tsKey">sitekey <span class="req">*</span></label>
+              <input id="tsKey" name="sitekey" required placeholder="0x4AAAAAAA..." value="1x00000000000000000000AA">
+              <div class="hint">Dari atribut <code class="inline">data-sitekey</code> / parameter <code class="inline">sitekey</code>.</div>
+            </div>
+            <div class="field">
+              <label for="tsProxy">proxy <span style="color:var(--dim2);font-weight:400">(opsional)</span></label>
+              <input id="tsProxy" name="proxy" placeholder="http://user:pass@1.2.3.4:8080">
+            </div>
+            <div class="actions">
+              <button class="btn primary" type="submit" id="tsBtn"><span class="spin" hidden></span><span>Solve Turnstile</span></button>
+              <button class="btn ghost sm" type="button" onclick="fillDemo('ts')">Demo key</button>
+              <button class="btn ghost sm" type="button" id="discBtn" onclick="discoverKey()">Cari sitekey</button>
+              <span class="timer" id="tsTimer"></span>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>WAF / Managed Challenge <span class="tag get">GET</span></h2>
+          <p class="sub">Buka halaman ber-Challenge, ambil <code class="inline">cf_clearance</code> + cookie lengkap.</p>
+
+          <form id="formWAF">
+            <div class="field">
+              <label for="wUrl">url <span class="req">*</span></label>
+              <input id="wUrl" name="url" required placeholder="https://protected-site.com/" value="https://nowsecure.nl">
+            </div>
+            <div class="field">
+              <label for="wProxy">proxy <span style="color:var(--dim2);font-weight:400">(opsional)</span></label>
+              <input id="wProxy" name="proxy" placeholder="http://user:pass@1.2.3.4:8080">
+            </div>
+            <div class="field">
+              <label for="wTimeout">timeout (ms)</label>
+              <input id="wTimeout" name="timeout" type="number" min="10000" max="180000" step="1000" placeholder="60000" value="60000">
+              <div class="hint">Default 60000. Maks efektif ~180000.</div>
+            </div>
+            <div class="actions">
+              <button class="btn primary" type="submit" id="wafBtn"><span class="spin" hidden></span><span>Solve WAF</span></button>
+              <span class="timer" id="wafTimer"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- RIGHT: output -->
+      <div>
+        <div class="card" style="margin-bottom:18px">
+          <div class="result-head">
+            <h2 style="margin:0">Response</h2>
+            <span class="status-badge idle" id="resStatus">idle</span>
+            <div class="spacer" style="flex:1"></div>
+            <button class="btn sm ghost" id="copyBtn" type="button">Copy</button>
+            <button class="btn sm ghost" id="clearBtn" type="button">Clear</button>
+          </div>
+          <div id="tokenWrap" hidden>
+            <div class="token-box">
+              <div class="lbl" id="tokenLbl">token</div>
+              <div class="token-val" id="tokenVal"></div>
+            </div>
+          </div>
+          <pre id="output" class="empty">Belum ada request. Isi form di kiri lalu tekan Solve.</pre>
+        </div>
+
+        <div class="card">
+          <h2>Riwayat sesi</h2>
+          <p class="sub">Disimpan lokal di browser ini saja.</p>
+          <div id="history"><div class="empty" style="padding:18px">Kosong.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SITEKEY ============ -->
+  <section class="panel" id="panel-sitekey">
+    <div class="grid">
+      <div class="card">
+        <h2>Get sitekey from website <span class="tag get">GET</span><span class="tag post">POST</span></h2>
+        <p class="sub">Ambil sitekey Turnstile yang dipakai sebuah situs. Scan berlapis: HTML statis → bundle JS → runtime browser → halaman login.</p>
+
+        <form id="formSK">
+          <div class="field">
+            <label for="skUrl">url <span class="req">*</span></label>
+            <input id="skUrl" required placeholder="https://example.com/login" value="https://inference.dahl.global">
+            <div class="hint">Boleh tanpa <code class="inline">https://</code> — otomatis ditambah.</div>
+          </div>
+          <div class="field">
+            <label for="skProxy">proxy <span style="color:var(--dim2);font-weight:400">(opsional)</span></label>
+            <input id="skProxy" placeholder="http://user:pass@1.2.3.4:8080">
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="skTimeout">timeout (ms)</label>
+              <input id="skTimeout" type="number" min="5000" max="180000" step="1000" value="45000">
+            </div>
+            <div class="field" style="padding-top:6px">
+              <label class="check"><input type="checkbox" id="skDeep" checked> Scan bundle JS</label>
+              <label class="check"><input type="checkbox" id="skProbe"> Probe halaman login</label>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="submit" id="skBtn"><span class="spin" hidden></span><span>Scan sitekey</span></button>
+            <span class="timer" id="skTimer"></span>
+          </div>
+        </form>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:18px">
+          <div class="result-head">
+            <h2 style="margin:0">Hasil</h2>
+            <span class="status-badge idle" id="skStatus">idle</span>
+            <div class="spacer" style="flex:1"></div>
+            <button class="btn sm ghost" id="skCopyAll" type="button">Copy semua</button>
+          </div>
+          <div id="skList"><div class="empty" style="padding:22px">Belum ada scan.</div></div>
+        </div>
+        <div class="card">
+          <h2>Detail scan</h2>
+          <p class="sub">Ringkasan sumber &amp; error yang dilewati.</p>
+          <pre id="skRaw" class="empty">—</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DOCS ============ -->
+  <section class="panel" id="panel-docs">
+    <div class="card" style="margin-bottom:18px">
+      <h2>Base URL</h2>
+      <p class="sub">Semua endpoint menerima <b>GET (query string)</b> maupun <b>POST (JSON / form-urlencoded)</b>.</p>
+      <div class="codeblock">
+        <div class="cb-head"><span>base</span></div>
+        <pre>https://solver.marxg.us.ci</pre>
+      </div>
+      <div class="note"><b>Catatan:</b> request pertama bisa lebih lambat (~3–8 s) karena browser instance dibuka. Setelah idle 60 detik browser ditutup otomatis untuk hemat RAM; request berikutnya membukanya lagi. Maksimal <b>5 job paralel</b>.</div>
+    </div>
+
+    <div class="doc-sec">
+      <h3>1. Turnstile — token <span class="tag get">GET</span><span class="tag post">POST</span></h3>
+      <p class="desc">Merender widget Turnstile dengan sitekey yang diberikan dan menunggu token valid, lalu mengembalikannya.</p>
+      <table>
+        <tr><th>Path</th><td colspan="3"><code>/turnstile</code> &nbsp;·&nbsp; alias <code>/turnstilemin</code> &nbsp;·&nbsp; atau root <code>/</code></td></tr>
+        <tr><th>Param</th><th>Wajib</th><th>Tipe</th><th>Keterangan</th></tr>
+        <tr><td><code>url</code></td><td>✅</td><td>string</td><td>URL halaman target (dipakai untuk origin/referer).</td></tr>
+        <tr><td><code>sitekey</code></td><td>✅</td><td>string</td><td>Sitekey Turnstile. Alias: <code>siteKey</code>, <code>key</code>.</td></tr>
+        <tr><td><code>proxy</code></td><td>—</td><td>string</td><td><code>http://user:pass@host:port</code> atau <code>host:port</code>.</td></tr>
+      </table>
+      <div class="codeblock"><div class="cb-head"><span>curl</span><button class="btn sm ghost" data-copy="curl -s 'https://solver.marxg.us.ci/turnstile?url=https://example.com&amp;sitekey=0x4AAAAAAA...'">Copy</button></div>
+<pre>curl -s "https://solver.marxg.us.ci/turnstile?url=https://example.com&amp;sitekey=0x4AAAAAAA..."</pre></div>
+      <div class="codeblock"><div class="cb-head"><span>response 200</span></div>
+<pre>{
+  "status": true,
+  "token": "0.abc123...",
+  "result": { "token": "0.abc123...", "siteKey": "0x4AAAAAAA...", "url": "https://example.com" }
+}</pre></div>
+      <div class="codeblock"><div class="cb-head"><span>javascript</span><button class="btn sm ghost" data-copy="const r = await fetch('/turnstile?url=' + encodeURIComponent(pageUrl) + '&amp;sitekey=' + encodeURIComponent(siteKey));
+const { token } = await r.json();">Copy</button></div>
+<pre>const r = await fetch('/turnstile?url=' + encodeURIComponent(pageUrl)
+                              + '&amp;sitekey=' + encodeURIComponent(siteKey));
+const { token } = await r.json();</pre></div>
+      <div class="codeblock"><div class="cb-head"><span>python</span><button class="btn sm ghost" data-copy="import requests
+
+r = requests.get('https://solver.marxg.us.ci/turnstile',
+                 params={'url': page_url, 'sitekey': site_key}, timeout=90)
+token = r.json()['token']">Copy</button></div>
+<pre>import requests
+
+r = requests.get("https://solver.marxg.us.ci/turnstile",
+                 params={"url": page_url, "sitekey": site_key}, timeout=90)
+token = r.json()["token"]</pre></div>
+    </div>
+
+    <div class="doc-sec">
+      <h3>2. WAF / Managed Challenge — cf_clearance <span class="tag get">GET</span><span class="tag post">POST</span></h3>
+      <p class="desc">Membuka URL target di browser, menunggu challenge Cloudflare selesai, lalu mengembalikan seluruh cookie (termasuk <code>cf_clearance</code>) dan User-Agent yang cocok.</p>
+      <table>
+        <tr><th>Path</th><td colspan="3"><code>/waf</code></td></tr>
+        <tr><th>Param</th><th>Wajib</th><th>Tipe</th><th>Keterangan</th></tr>
+        <tr><td><code>url</code></td><td>✅</td><td>string</td><td>URL target yang diproteksi Cloudflare.</td></tr>
+        <tr><td><code>proxy</code></td><td>—</td><td>string</td><td>Proxy, format sama seperti di atas.</td></tr>
+        <tr><td><code>timeout</code></td><td>—</td><td>number</td><td>Timeout ms, default <code>60000</code>.</td></tr>
+      </table>
+      <div class="codeblock"><div class="cb-head"><span>curl</span><button class="btn sm ghost" data-copy="curl -s 'https://solver.marxg.us.ci/waf?url=https://nowsecure.nl&amp;timeout=90000'">Copy</button></div>
+<pre>curl -s "https://solver.marxg.us.ci/waf?url=https://nowsecure.nl&amp;timeout=90000"</pre></div>
+      <div class="codeblock"><div class="cb-head"><span>response 200</span></div>
+<pre>{
+  "status": true,
+  "result": {
+    "url": "https://nowsecure.nl",
+    "title": "nowsecure.nl",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) ... Chrome/155.0.0.0 Safari/537.36",
+    "cookies": [
+      { "name": "cf_clearance", "value": "...", "domain": ".nowsecure.nl", "path": "/",
+        "expires": 1827640992.52, "httpOnly": true, "secure": true }
+    ],
+    "cfClearance": "...",
+    "solved": true
+  }
+}</pre></div>
+      <div class="codeblock"><div class="cb-head"><span>pakai hasilnya</span><button class="btn sm ghost" data-copy="headers = {'User-Agent': r['userAgent']}
+cookies = {c['name']: c['value'] for c in r['cookies']}
+resp = requests.get(target, headers=headers, cookies=cookies)">Copy</button></div>
+<pre># cookie harus dipakai bersama User-Agent yang SAMA, kalau tidak cf_clearance ditolak
+headers = {"User-Agent": r["userAgent"]}
+cookies = {c["name"]: c["value"] for c in r["cookies"]}
+resp = requests.get(target, headers=headers, cookies=cookies)</pre></div>
+      <div class="note"><b>Penting:</b> <code>cf_clearance</code> terikat pada IP + User-Agent. Kalau request lanjutan dikirim dari IP server lain, cookie tidak akan valid.</div>
+    </div>
+
+    <div class="doc-sec">
+      <h3>3. Get sitekey — <code class="inline">/sitekey</code> <span class="tag get">GET</span><span class="tag post">POST</span></h3>
+      <p class="desc">Mencari sitekey Turnstile yang dipakai sebuah situs dari beberapa sumber sekaligus: HTML statis, bundle JS, widget yang dirender runtime, iframe, dan request ke <code>challenges.cloudflare.com</code>.</p>
+      <table>
+        <tr><th>Param</th><th>Wajib</th><th>Default</th><th>Keterangan</th></tr>
+        <tr><td><code>url</code></td><td>✅</td><td>—</td><td>Situs target. Tanpa skema akan ditambah <code>https://</code>.</td></tr>
+        <tr><td><code>deep</code></td><td>—</td><td><code>1</code></td><td>Ikut memindai bundle JS (`deep=0` untuk cepat).</td></tr>
+        <tr><td><code>probe</code></td><td>—</td><td><code>0</code></td><td>Ikut membuka <code>/login</code>, <code>/signin</code>, <code>/register</code>, dll.</td></tr>
+        <tr><td><code>proxy</code></td><td>—</td><td>—</td><td>Proxy untuk pass browser.</td></tr>
+        <tr><td><code>timeout</code></td><td>—</td><td><code>45000</code></td><td>Batas waktu ms.</td></tr>
+      </table>
+      <div class="codeblock"><div class="cb-head"><span>curl</span><button class="btn sm ghost" data-copy="curl -s 'https://solver.marxg.us.ci/sitekey?url=https://example.com&amp;deep=1&amp;probe=1'">Copy</button></div>
+<pre>curl -s "https://solver.marxg.us.ci/sitekey?url=https://example.com&amp;deep=1&amp;probe=1"</pre></div>
+      <div class="codeblock"><div class="cb-head"><span>response 200</span></div>
+<pre>{
+  "status": true,
+  "elapsedMs": 5749,
+  "result": {
+    "title": "Open Models API — Dahl Inference",
+    "found": 1,
+    "best": "0x4AAAAAAFo5t2cRvAgWO-5T",
+    "sitekeys": [
+      {
+        "sitekey": "0x4AAAAAAFo5t2cRvAgWO-5T",
+        "confidence": "high",
+        "sources": ["browser-network"],
+        "seenOn": ["https://inference.dahl.global/"]
+      }
+    ],
+    "cloudflare": { "protected": true, "cfClearance": "...", "cookieCount": 1 },
+    "scanned": { "httpStatus": 200, "pagesScanned": 1, "scriptsScanned": 3, "deep": true, "probe": false, "errors": [] },
+    "hint": "Pakai field best untuk /turnstile (paling yakin: confidence high)."
+  }
+}</pre></div>
+      <table>
+        <tr><th>Sumber</th><th>Arti</th></tr>
+        <tr><td><code>html:*</code></td><td>Ketemu di HTML statis (<code>data-sitekey</code>, <code>sitekey:</code>, <code>?render=</code>).</td></tr>
+        <tr><td><code>js:*</code></td><td>Ketemu di bundle JavaScript.</td></tr>
+        <tr><td><code>browser-dom</code></td><td>Widget Turnstile benar-benar ada di DOM setelah halaman dirender.</td></tr>
+        <tr><td><code>browser-network</code></td><td>Tertangkap dari request ke <code>challenges.cloudflare.com</code> — bukti key itu aktif dipakai.</td></tr>
+        <tr><td><code>probe</code></td><td>Ketemu di halaman login/register yang dipindai tambahan.</td></tr>
+      </table>
+      <div class="note"><b>Confidence:</b> <code>high</code> = terlihat dipakai runtime, <code>medium</code> = ada di HTML/JS, <code>low</code> = hanya cocok pola teks. Pilih yang <code>high</code> lebih dulu.</div>
+    </div>
+
+    <div class="doc-sec">
+      <h3>4. Discover — cari sitekey yang benar <span class="tag get">GET</span></h3>
+      <p class="desc">Membuka halaman target, menunggu render, lalu mengumpulkan semua sitekey Turnstile yang benar-benar dipakai (dari DOM, iframe, dan request ke <code>challenges.cloudflare.com</code>). Berguna kalau sitekey tidak kelihatan di view-source.</p>
+      <table>
+        <tr><th>Path</th><td colspan="3"><code>/discover</code></td></tr>
+        <tr><th>Param</th><th>Wajib</th><th>Tipe</th><th>Keterangan</th></tr>
+        <tr><td><code>url</code></td><td>✅</td><td>string</td><td>Halaman yang mau diperiksa.</td></tr>
+        <tr><td><code>proxy</code></td><td>—</td><td>string</td><td>Proxy opsional.</td></tr>
+        <tr><td><code>timeout</code></td><td>—</td><td>number</td><td>Default <code>30000</code>.</td></tr>
+      </table>
+      <div class="codeblock"><div class="cb-head"><span>curl</span><button class="btn sm ghost" data-copy="curl -s 'https://solver.marxg.us.ci/discover?url=https://example.com'">Copy</button></div>
+<pre>curl -s "https://solver.marxg.us.ci/discover?url=https://example.com"</pre></div>
+      <div class="codeblock"><div class="cb-head"><span>response 200</span></div>
+<pre>{
+  "status": true,
+  "elapsedMs": 5868,
+  "result": {
+    "title": "Open Models API — Dahl Inference",
+    "turnstile": { "detected": true, "sitekeys": ["0x4AAAAAAFo5t2cRvAgWO-5T"], "scriptPresent": true },
+    "cloudflare": { "protected": true, "cfClearance": "...", "cookieCount": 1 },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) ... Chrome/155.0.0.0 ...",
+    "hint": "Pakai salah satu sitekeys di atas untuk endpoint /turnstile."
+  }
+}</pre></div>
+      <div class="note"><b>Tips:</b> sitekey Turnstile panjangnya ±24 karakter dan diawali <code>0x4AAAAAA</code>. Kalau key yang kamu pakai langsung dijawab <code>400</code> dengan code <code>TURNSTILE_400020</code>, berarti key-nya salah/terpotong — jalankan <code>/discover</code> untuk dapat yang asli.</div>
+    </div>
+
+    <div class="doc-sec">
+      <h3>5. Health / Status <span class="tag get">GET</span></h3>
+      <p class="desc">Cek kondisi service, queue, dan pemakaian memori.</p>
+      <div class="codeblock"><div class="cb-head"><span>response 200</span></div>
+<pre>{
+  "status": "ok",
+  "uptime": 1834.2,
+  "browser": { "alive": true, "queue": 0, "limit": 5 },
+  "jobs": { "total": 42, "failed": 1 },
+  "memory": { "rss": 86.4, "heapUsed": 21.7 }
+}</pre></div>
+    </div>
+
+    <div class="doc-sec">
+      <h3>6. Error &amp; status code</h3>
+      <table>
+        <tr><th>HTTP</th><th>code</th><th>Artinya</th></tr>
+        <tr><td><code>400</code></td><td><code>NO_URL</code> / <code>NO_SITEKEY</code></td><td>Parameter wajib kosong.</td></tr>
+        <tr><td><code>400</code></td><td><code>TURNSTILE_400020</code></td><td><b>Invalid sitekey</b> — key salah atau terpotong. Pakai <code>/discover</code>. Tidak perlu retry.</td></tr>
+        <tr><td><code>400</code></td><td><code>TURNSTILE_110200</code></td><td>Domain halaman tidak terdaftar di widget. Tidak perlu retry.</td></tr>
+        <tr><td><code>400</code></td><td><code>TURNSTILE_400070</code></td><td>Sitekey disabled di dashboard Cloudflare.</td></tr>
+        <tr><td><code>429</code></td><td><code>BUSY</code></td><td>5 job paralel penuh. Ada header <code>Retry-After</code>, retry aman.</td></tr>
+        <tr><td><code>502</code></td><td><code>TURNSTILE_300*</code> / <code>600*</code></td><td>Challenge gagal (bot behaviour). Sudah auto-retry sekali; retry lagi setelah jeda.</td></tr>
+        <tr><td><code>502</code></td><td><code>SCRIPT_NOT_LOADED</code></td><td><code>challenges.cloudflare.com</code> tidak bisa diakses dari server.</td></tr>
+        <tr><td><code>504</code></td><td><code>TIMEOUT</code></td><td>Token tidak muncul sebelum timeout. Naikkan <code>timeout</code> atau cek mode widget.</td></tr>
+        <tr><td><code>503</code></td><td><code>BROWSER_DOWN</code></td><td>Chrome gagal start — cek resource server.</td></tr>
+      </table>
+      <div class="note"><b>Kenapa dulu 504?</b> Versi lama tidak membaca <code>error-callback</code> dari widget, jadi sitekey invalid tetap ditunggu sampai timeout 60 s. Sekarang kegagalan widget dilaporkan dalam ~2 s dengan kode Cloudflare aslinya.</div>
+      <div class="codeblock"><div class="cb-head"><span>pola retry</span></div>
+<pre>for (let i = 0; i &lt; 3; i++) {
+  const r = await fetch(url);
+  if (r.status === 429) { await new Promise(s =&gt; setTimeout(s, 2000 * (i + 1))); continue; }
+  return r.json();
+}</pre></div>
+    </div>
+
+    <div class="doc-sec">
+      <h3>7. Batasan</h3>
+      <div class="kv"><span class="k2">Paralel</span><span>maks 5 browser context</span></div>
+      <div class="kv"><span class="k2">Timeout</span><span>default 60 s per request</span></div>
+      <div class="kv"><span class="k2">Idle</span><span>browser ditutup setelah 60 s tanpa job</span></div>
+      <div class="kv"><span class="k2">Auth</span><span>belum ada — endpoint terbuka</span></div>
+      <div class="kv"><span class="k2">Turnstile invisible</span><span>didukung (widget di-render di halaman tiruan)</span></div>
+    </div>
+  </section>
+
+  <!-- ============ STATUS ============ -->
+  <section class="panel" id="panel-status">
+    <div class="grid">
+      <div class="card">
+        <h2>Live status</h2>
+        <p class="sub">Refresh otomatis tiap 10 detik.</p>
+        <pre id="statusJson" class="empty">loading…</pre>
+        <div class="actions"><button class="btn sm" onclick="refreshStatus()">Refresh now</button></div>
+      </div>
+      <div class="card">
+        <h2>Self-test</h2>
+        <p class="sub">Menjalankan satu solve nyata untuk memastikan mesin masih bisa keluar.</p>
+        <div class="actions">
+          <button class="btn primary" id="selfTestBtn" type="button">Run self-test</button>
+          <span class="timer" id="stTimer"></span>
+        </div>
+        <pre id="selfTestOut" class="empty" style="margin-top:13px">belum dijalankan</pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>CF Solver · Node + Chrome 155 + Xvfb · pm2 <code class="inline">cf-solver</code></span>
+    <span><a href="/docs">/docs</a> · <a href="/health">/health</a></span>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const toastEl = $('#toast');
+function toast(m){ toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(window._tt); window._tt = setTimeout(()=>toastEl.classList.remove('show'), 1700); }
+
+/* ---------- tabs ---------- */
+const tabBtns = document.querySelectorAll('.tab');
+function show(tab){
+  tabBtns.forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active', p.id==='panel-'+tab));
+  history.replaceState(null,'', tab==='solve' ? location.pathname : '#'+tab);
+}
+tabBtns.forEach(b=>b.onclick=()=>show(b.dataset.tab));
+if (['sitekey','docs','status'].includes(location.hash.slice(1))) show(location.hash.slice(1));
+
+/* ---------- status ---------- */
+let lastStatus = null;
+async function refreshStatus(){
+  try{
+    const r = await fetch('/health', {cache:'no-store'});
+    const j = await r.json();
+    lastStatus = j;
+    $('#dot').className = 'dot on';
+    $('#statusText').textContent = 'online';
+    $('#verPill').textContent = 'v' + (j.version || '—');
+    $('#stUptime').textContent = fmtUp(j.uptime);
+    $('#stQueue').textContent = (j.browser?.queue ?? 0) + '/' + (j.browser?.limit ?? 5);
+    $('#stJobs').textContent = j.jobs?.total ?? 0;
+    $('#stMem').textContent = (j.memory?.rss ?? 0) + ' MB';
+    $('#statusJson').className = '';
+    $('#statusJson').textContent = JSON.stringify(j, null, 2);
+    return j;
+  }catch(e){
+    $('#dot').className='dot off';
+    $('#statusText').textContent='offline';
+    $('#statusJson').className='';
+    $('#statusJson').textContent = 'health check failed: ' + e.message;
+  }
+}
+function fmtUp(s){
+  s = Math.floor(s||0);
+  const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60);
+  if(d) return d+'d '+h+'h'; if(h) return h+'h '+m+'m'; if(m) return m+'m'; return s+'s';
+}
+refreshStatus(); setInterval(refreshStatus, 10000);
+
+/* ---------- output ---------- */
+function hl(txt){
+  return txt.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/"([^"]+)":/g,'"<span class="k">$1</span>":')
+    .replace(/: "([^"]*)"/g,': "<span class="s">$1</span>"')
+    .replace(/: (true|false|null)/g,': <span class="b">$1</span>')
+    .replace(/: (-?\d+(\.\d+)?)/g,': <span class="n">$1</span>');
+}
+function setOut(obj, ok, ms){
+  const out = $('#output');
+  out.className='';
+  out.innerHTML = hl(JSON.stringify(obj,null,2));
+  const b = $('#resStatus');
+  b.className = 'status-badge ' + (ok?'ok':'err');
+  b.textContent = (ok?'200':'error') + (ms? ' · '+ms+' ms' : '');
+  window._lastRaw = JSON.stringify(obj,null,2);
+}
+let timerID = null;
+function startTimer(el, btn){
+  const t0 = Date.now(); btn.disabled = true;
+  const spin = btn.querySelector('.spin'); if (spin) spin.hidden = false;
+  const tick = ()=>{ el.textContent = ((Date.now()-t0)/1000).toFixed(1)+'s'; };
+  tick(); const id = setInterval(tick, 100);
+  return ()=>{ clearInterval(id); btn.disabled=false; if (spin) spin.hidden=true; const ms=Date.now()-t0; el.textContent = (ms/1000).toFixed(2)+'s'; return ms; };
+}
+
+/* ---------- turnstile ---------- */
+$('#formTS').onsubmit = async e => {
+  e.preventDefault();
+  const stop = startTimer($('#tsTimer'), $('#tsBtn'));
+  const q = new URLSearchParams({
+    url: $('#tsUrl').value.trim(),
+    sitekey: $('#tsKey').value.trim()
+  });
+  const px = $('#tsProxy').value.trim(); if(px) q.set('proxy', px);
+  $('#tokenWrap').hidden = true;
+  $('#output').className='empty'; $('#output').textContent='menyelesaikan…';
+  try{
+    const r = await fetch('/turnstile?'+q, {cache:'no-store'});
+    const j = await r.json();
+    const ms = stop();
+    setOut(j, r.ok && j.status, ms);
+    if(j.token){
+      $('#tokenWrap').hidden=false; $('#tokenLbl').textContent='turnstile token';
+      $('#tokenVal').textContent = j.token;
+    }
+    addHist('ts', $('#tsUrl').value, r.ok && j.status, ms);
+    toast(j.status ? 'Token didapat' : 'Gagal: '+(j.message||''));
+  }catch(err){
+    const ms = stop(); setOut({status:false, message:err.message}, false, ms);
+    addHist('ts', $('#tsUrl').value, false, ms);
+  }
+};
+
+/* ---------- waf ---------- */
+$('#formWAF').onsubmit = async e => {
+  e.preventDefault();
+  const stop = startTimer($('#wafTimer'), $('#wafBtn'));
+  const q = new URLSearchParams({ url: $('#wUrl').value.trim() });
+  const px = $('#wProxy').value.trim(); if(px) q.set('proxy', px);
+  const to = $('#wTimeout').value.trim(); if(to) q.set('timeout', to);
+  $('#tokenWrap').hidden = true;
+  $('#output').className='empty'; $('#output').textContent='membuka halaman & menunggu challenge…';
+  try{
+    const r = await fetch('/waf?'+q, {cache:'no-store'});
+    const j = await r.json();
+    const ms = stop();
+    setOut(j, r.ok && j.status, ms);
+    const cc = j.result?.cfClearance || j.cfClearance;
+    if(cc){
+      $('#tokenWrap').hidden=false; $('#tokenLbl').textContent='cf_clearance';
+      $('#tokenVal').textContent = cc;
+    }
+    addHist('waf', $('#wUrl').value, r.ok && j.status, ms);
+    toast(j.status ? (cc?'cf_clearance didapat':'halaman terbuka') : 'Gagal: '+(j.message||''));
+  }catch(err){
+    const ms = stop(); setOut({status:false, message:err.message}, false, ms);
+    addHist('waf', $('#wUrl').value, false, ms);
+  }
+};
+
+/* ---------- sitekey scan ---------- */
+let skKeys = [];
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function renderKeys(keys){
+  const box = $('#skList');
+  if(!keys || !keys.length){
+    box.innerHTML = '<div class="empty" style="padding:22px">Tidak ada sitekey ditemukan. Kalau halaman ber-challenge, pakai endpoint /waf.</div>';
+    return;
+  }
+  box.innerHTML = keys.map((k,i)=>`
+    <div class="keyline">
+      <span class="conf ${esc(k.confidence)}">${esc(k.confidence)}</span>
+      <span class="k">${esc(k.sitekey)}</span>
+      <span class="src">${esc((k.sources||[]).slice(0,3).join(' · '))}</span>
+      <button class="btn sm ghost" data-copykey="${esc(k.sitekey)}">Copy</button>
+      <button class="btn sm" data-use="${esc(k.sitekey)}">Pakai →</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-copykey]').forEach(b=>{
+    b.onclick = async ()=>{ try{ await navigator.clipboard.writeText(b.dataset.copykey); toast('Sitekey tersalin'); }catch{ toast('Gagal copy'); } };
+  });
+  box.querySelectorAll('[data-use]').forEach(b=>{
+    b.onclick = ()=>{
+      $('#tsKey').value = b.dataset.use;
+      $('#tsUrl').value = $('#skUrl').value.trim();
+      show('solve');
+      toast('Sitekey dipasang di form Turnstile');
+    };
+  });
+}
+
+$('#formSK').onsubmit = async e => {
+  e.preventDefault();
+  const stop = startTimer($('#skTimer'), $('#skBtn'));
+  const q = new URLSearchParams({ url: $('#skUrl').value.trim() });
+  const px = $('#skProxy').value.trim(); if(px) q.set('proxy', px);
+  const to = $('#skTimeout').value.trim(); if(to) q.set('timeout', to);
+  q.set('deep', $('#skDeep').checked ? '1' : '0');
+  q.set('probe', $('#skProbe').checked ? '1' : '0');
+
+  $('#skStatus').className = 'status-badge idle'; $('#skStatus').textContent = 'scanning…';
+  $('#skList').innerHTML = '<div class="empty" style="padding:22px">memindai halaman & bundle…</div>';
+  $('#skRaw').className = 'empty'; $('#skRaw').textContent = '…';
+
+  try{
+    const r = await fetch('/sitekey?'+q, {cache:'no-store'});
+    const j = await r.json();
+    const ms = stop();
+    const ok = r.ok && j.status;
+    $('#skStatus').className = 'status-badge ' + (ok?'ok':'err');
+    $('#skStatus').textContent = (ok?'200':'error') + ' · ' + (ms/1000).toFixed(2)+'s';
+
+    if(!ok){
+      $('#skList').innerHTML = `<div class="empty" style="padding:22px">${esc(j.message || 'gagal')}${j.code? ' · '+esc(j.code):''}</div>`;
+      $('#skRaw').className=''; $('#skRaw').textContent = JSON.stringify(j,null,2);
+      return;
+    }
+
+    skKeys = j.result.sitekeys || [];
+    renderKeys(skKeys);
+    const s = j.result.scanned || {};
+    $('#skRaw').className = '';
+    $('#skRaw').textContent = JSON.stringify({
+      title: j.result.title,
+      finalUrl: j.result.finalUrl,
+      found: j.result.found,
+      best: j.result.best,
+      cloudflare: { protected: j.result.cloudflare?.protected, cookieCount: j.result.cloudflare?.cookieCount },
+      scanned: s,
+      hint: j.result.hint
+    }, null, 2);
+    toast(skKeys.length ? skKeys.length+' sitekey ketemu' : 'Tidak ada sitekey');
+  }catch(err){
+    stop();
+    $('#skStatus').className='status-badge err'; $('#skStatus').textContent='error';
+    $('#skList').innerHTML = `<div class="empty" style="padding:22px">${esc(err.message)}</div>`;
+  }
+};
+
+$('#skCopyAll').onclick = async ()=>{
+  const text = skKeys.map(k=>k.sitekey).join('\n');
+  if(!text) return toast('Belum ada hasil');
+  try{ await navigator.clipboard.writeText(text); toast('Semua sitekey tersalin'); }catch{ toast('Gagal copy'); }
+};
+
+/* ---------- history ---------- */
+function addHist(type, url, ok, ms){
+  let h = [];
+  try{ h = JSON.parse(localStorage.getItem('cfsolver_hist')||'[]'); }catch{}
+  h.unshift({type, url, ok, ms, t:Date.now()});
+  h = h.slice(0,12);
+  localStorage.setItem('cfsolver_hist', JSON.stringify(h));
+  renderHist();
+}
+function renderHist(){
+  let h=[]; try{ h = JSON.parse(localStorage.getItem('cfsolver_hist')||'[]'); }catch{}
+  const el = $('#history');
+  if(!h.length){ el.innerHTML = '<div class="empty" style="padding:18px">Kosong.</div>'; return; }
+  el.innerHTML = h.map(x=>`<div class="hist-item">
+      <span class="s ${x.ok?'ok':'err'}">${x.type.toUpperCase()}</span>
+      <span class="u" title="${x.url}">${x.url.replace(/^https?:\/\//,'')}</span>
+      <span class="t">${(x.ms/1000).toFixed(1)}s</span>
+    </div>`).join('');
+}
+renderHist();
+
+/* ---------- misc ---------- */
+$('#copyBtn').onclick = async ()=>{
+  const t = $('#tokenVal').textContent || window._lastRaw || '';
+  if(!t) return toast('Tidak ada yang bisa dicopy');
+  try{ await navigator.clipboard.writeText(t); toast('Tersalin'); }catch{ toast('Gagal copy'); }
+};
+$('#clearBtn').onclick = ()=>{
+  $('#output').className='empty'; $('#output').textContent='Belum ada request. Isi form di kiri lalu tekan Solve.';
+  $('#tokenWrap').hidden = true; $('#resStatus').className='status-badge idle'; $('#resStatus').textContent='idle';
+};
+document.querySelectorAll('[data-copy]').forEach(b=>{
+  b.onclick = async ()=>{ try{ await navigator.clipboard.writeText(b.dataset.copy); toast('Snippet tersalin'); }catch{ toast('Gagal copy'); } };
+});
+function fillDemo(w){
+  if(w==='ts'){ $('#tsUrl').value='https://demo.turnstile.workers.dev'; $('#tsKey').value='1x00000000000000000000AA'; }
+}
+
+/* ---------- discover sitekey ---------- */
+async function discoverKey(){
+  const btn = $('#discBtn');
+  const target = $('#tsUrl').value.trim();
+  if(!target) return toast('Isi url dulu');
+  const stop = startTimer($('#tsTimer'), btn);
+  btn.disabled = true;
+  try{
+    const r = await fetch('/discover?url='+encodeURIComponent(target), {cache:'no-store'});
+    const j = await r.json();
+    const ms = stop(); btn.disabled = false;
+    setOut(j, r.ok && j.status, ms);
+    const keys = j.result?.turnstile?.sitekeys || [];
+    if(keys.length){
+      $('#tsKey').value = keys[0];
+      toast('sitekey ketemu: '+keys.length+' kandidat');
+    } else {
+      toast(j.result?.cloudflare?.protected ? 'Tidak ada Turnstile — pakai /waf' : 'Tidak ada Turnstile di halaman');
+    }
+  }catch(e){ stop(); btn.disabled=false; toast('gagal: '+e.message); }
+}
+$('#selfTestBtn').onclick = async ()=>{
+  const stop = startTimer($('#stTimer'), $('#selfTestBtn'));
+  $('#selfTestOut').className=''; $('#selfTestOut').textContent='menjalankan solve nyata…';
+  try{
+    const r = await fetch('/turnstile?url=https://demo.turnstile.workers.dev&sitekey=1x00000000000000000000AA',{cache:'no-store'});
+    const j = await r.json(); const ms = stop();
+    $('#selfTestOut').textContent = JSON.stringify({ok:r.ok&&j.status, ms, response:j}, null, 2);
+    toast(j.status?'Self-test lolos':'Self-test gagal');
+  }catch(e){ const ms=stop(); $('#selfTestOut').textContent='error: '+e.message; toast('Self-test error'); }
+};
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && e.key==='Enter'){
+    const f = document.querySelector('.panel.active form');
+    if(f) f.requestSubmit();
+  }
+});
+</script>
+</body>
+</html>
